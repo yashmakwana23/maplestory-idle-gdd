@@ -168,8 +168,26 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 /* Prose column capped at a readable measure; the screenshot takes the rest of the row.
    Source frames are 640px wide, so this rail also stops the upscaling the old 860px
    full-width hero was doing. */
-.docmain{display:grid;grid-template-columns:minmax(0,72ch) minmax(320px,1fr);
-  gap:40px;align-items:start;margin-top:22px}
+.docmain{display:grid;grid-template-columns:minmax(0,72ch) minmax(300px,1fr);
+  gap:44px;align-items:start;margin-top:22px}
+/* small click-to-watch thumbnail -- the frame is evidence, not a hero image */
+.thumb2{position:relative;max-width:340px;border-radius:12px;overflow:hidden;cursor:pointer;
+  border:1px solid var(--rule);box-shadow:var(--shadow);background:var(--soft)}
+.thumb2 img{display:block;width:100%}
+.thumb2 .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(13,15,20,.26);opacity:0;transition:.15s}
+.thumb2:hover .ov{opacity:1}
+.thumb2 .ov span{width:46px;height:46px;border-radius:50%;background:rgba(13,15,20,.74);
+  display:flex;align-items:center;justify-content:center}
+.thumb2 .ov svg{width:17px;height:17px;fill:#fff;margin-left:3px}
+.thumbcap{display:flex;justify-content:space-between;gap:10px;max-width:340px;
+  font-size:12px;color:var(--faint);margin-top:8px;font-variant-numeric:tabular-nums}
+.facts2{margin-top:20px;padding-top:15px;border-top:1px solid var(--rule);
+  display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.facts2 b{color:var(--ink);font-weight:660;font-variant-numeric:tabular-nums}
+.facts2 .al{color:var(--faint);line-height:1.5}
+.relbox{margin-top:22px}
+.relbox .sh{margin-bottom:11px}
 .doccol .sec:first-child{margin-top:0}
 .doccol .how{max-width:none}
 .docside{align-self:start}
@@ -488,9 +506,9 @@ function docHTML(slug){
       ${e.stub?`<span class="badge">referenced only</span>`:''}
       ${f.confidence==='low'?`<span class="badge w">low confidence</span>`:''}</div>
     ${def?`<p class="lead">${esc(def)}</p>`:''}`;
-  /* Prose LEFT, screenshot RIGHT. A 70ch measure inside a full-width card left ~700px of
-     dead white space; pairing the text with the frame that shows it fills the row and puts
-     the evidence beside the claim. Falls back to a stacked hero when there is no frame. */
+  /* Prose LEFT, compact info sidebar RIGHT. A big screenshot in this column was not worth
+     the space -- it left ~600px of empty white below it. The frame is now a small
+     click-to-watch thumbnail, and the facts + related chips fill the rest of the column. */
   const shot=e.frame&&e.frame.src;
   let left='';
   if(f.how_it_works)left+=`<div class="sec"><div class="sh">How it works</div>
@@ -500,9 +518,39 @@ function docHTML(slug){
       ${esc(c.claim_a)} <b>vs</b> ${esc(c.claim_b)}${c.note?' — '+esc(c.note):''}</div>`).join('')+`</div>`;
   if(f.single_sightings&&f.single_sightings.length)left+=`<div class="sec"><div class="note">
     <b>Seen in one recording only</b><ul>${f.single_sightings.slice(0,6).map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div></div>`;
-  if(shot&&left)h+=`<div class="docmain"><div class="doccol">${left}</div>
-    <aside class="docside">${fig(e.frame,e.name)}</aside></div>`;
-  else h+=(shot?`<div class="hero">${fig(e.frame,e.name)}</div>`:'')+left;
+
+  const kids=(e.contains||[]).filter(k=>BY[k]);
+  const rel=(e.related||[]).filter(r=>BY[r.slug]).slice(0,14);
+  let side='';
+  if(shot){
+    const playable=e.frame.clip&&(P.clip_meta||{})[e.frame.clip];
+    side+=`<div class="thumbwrap">
+      <div class="thumb2"${playable?` data-goclip="${esc(e.frame.clip)}" data-at="${tsec(e.frame.at)??0}"`:''}>
+        <img loading="lazy" src="${esc(e.frame.src)}" alt="${esc(e.name)}">
+        ${playable?`<div class="ov"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>`:''}
+      </div>
+      <div class="thumbcap"><span>${esc(e.frame.at)}</span>
+        ${playable?`<a class="tlink" data-goclip="${esc(e.frame.clip)}" data-at="${tsec(e.frame.at)??0}">watch here ▸</a>`:''}</div>
+    </div>`;
+  }
+  side+=`<div class="facts2">
+    <div><b>${e.corroboration}</b> of ${N} recordings show this</div>
+    ${e.evidence&&e.evidence.length?`<div><b>${e.evidence.length}</b> clips cite it</div>`:''}
+    ${e.aliases&&e.aliases.length?`<div class="al">also called ${esc(e.aliases.slice(0,8).join(', '))}</div>`:''}
+  </div>`;
+  /* One entity can appear in contains + related + structural at once, which rendered the
+     same chip two or three times with different counts. Merge on slug, keep the strongest. */
+  const relMap=new Map();
+  const bump=(s,n)=>{if(s&&s!==slug&&BY[s])relMap.set(s,Math.max(relMap.get(s)||0,n||0));};
+  kids.forEach(k=>bump(k,BY[k].corroboration));
+  rel.forEach(r=>bump(r.slug,r.n));
+  st.forEach(x=>bump(x.other,x.g.corroboration));
+  const chips=[...relMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,24);
+  if(chips.length)side+=`<div class="relbox"><div class="sh">Related</div><div class="chips">`
+    +chips.map(([s,n])=>`<span class="chip" data-go="${esc(s)}">${esc(nm(s))}<span class="cn2">${n}</span></span>`).join('')
+    +`</div></div>`;
+  h+=`<div class="docmain"><div class="doccol">${left}</div>
+    <aside class="docside">${side}</aside></div>`;
   if(ins.length||outs.length)h+=`<div class="sec"><div class="sh">How it connects</div>
     <div class="conn">${connBox('inb',ins,isRes?'Earned from':'Takes in')}
       ${connBox('outb',outs,isRes?'Spent on':'Produces')}</div></div>`;
@@ -510,19 +558,7 @@ function docHTML(slug){
     <div class="scroll"><table><thead><tr><th>What</th><th>Value</th><th>Context</th><th>Recordings</th></tr></thead><tbody>`
     +f.numbers.map(n=>`<tr><td>${esc(n.what)}</td><td><code>${esc(n.value)}</code></td>
       <td>${esc(n.context||'')}</td><td class="tnum">${esc(n.clips||'')}</td></tr>`).join('')+`</tbody></table></div></div>`;
-  const kids=(e.contains||[]).filter(k=>BY[k]);
-  const rel=(e.related||[]).filter(r=>BY[r.slug]).slice(0,12);
-  if(kids.length||rel.length||st.length)h+=`<div class="sec"><div class="sh">Related</div><div class="chips">`
-    +kids.map(k=>`<span class="chip" data-go="${esc(k)}">${esc(nm(k))}<span class="cn2">${BY[k].corroboration}</span></span>`).join('')
-    +rel.map(r=>`<span class="chip" data-go="${esc(r.slug)}">${esc(nm(r.slug))}<span class="cn2">${r.n}</span></span>`).join('')
-    +st.map(x=>`<span class="chip" data-go="${esc(x.other)}">${esc(nm(x.other))}<span class="cn2">${x.g.corroboration}</span></span>`).join('')
-    +`</div></div>`;
-  // quiet footer meta -- NOT the headline
-  h+=`<div class="metafoot">
-    <span class="seen">seen in ${e.corroboration} of ${N} recordings</span>
-    ${e.aliases&&e.aliases.length?`<span>also called ${esc(e.aliases.slice(0,10).join(', '))}</span>`:''}
-    ${e.evidence&&e.evidence.length?`<span>${e.evidence.length} clips cite it</span>`:''}
-  </div></article>`;
+  h+=`</article>`;
   return h;
 }
 function pagerHTML(){
