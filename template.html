@@ -12,7 +12,7 @@
   --primary:#2f43d6; --primary-ink:#22319e; --primary-wash:#eef0fd;
   --amber:#a9660f; --amber-wash:#fbf1e1;
   --good:#2f7d55; --good-wash:#eaf5ee; --warn:#b23b3b; --warn-wash:#fbeded;
-  --maxw:1580px; --rail:296px;
+  --maxw:1800px; --rail:296px;
   --shadow:0 1px 2px rgba(20,24,33,.04),0 6px 20px rgba(20,24,33,.06);
   --shadow-lg:0 8px 40px rgba(20,24,33,.10);
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
@@ -83,7 +83,11 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 /* =========================================================
    SUMMARY  (approved layout, tightened)
    ========================================================= */
-.rd{display:grid;grid-template-columns:230px minmax(0,1fr);gap:52px;align-items:start}
+/* Prose has to stay at a readable measure, so the reading column is capped and centred
+   rather than stretched -- letting it fill 1800px opened a dead gap between the text and
+   the screenshot rail. */
+.rd{display:grid;grid-template-columns:230px minmax(0,1fr);gap:52px;align-items:start;
+  max-width:1300px;margin:0 auto}
 .toc{position:sticky;top:84px}
 .toc h4{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);
   font-weight:680;margin-bottom:12px}
@@ -151,15 +155,20 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .itm.on .n{color:var(--primary)}
 
 /* the reading page for one entity */
+/* The card fills its column -- capping it at 1000px left a dead grey gutter on wide
+   screens. Reading measure is held by the inner prose max-widths instead. */
 .doc{background:var(--paper);border:1px solid var(--rule);border-radius:18px;
-  box-shadow:var(--shadow);padding:40px 48px 34px;max-width:1000px}
+  box-shadow:var(--shadow);padding:40px 48px 34px}
 .doc .crumb{font-size:11px;font-weight:670;letter-spacing:.14em;text-transform:uppercase;
   color:var(--primary);margin-bottom:10px}
 .doc h1{font-size:clamp(26px,2.7vw,36px);font-weight:730;letter-spacing:-.024em;display:inline}
 .doc .htop{margin-bottom:6px}
 .doc .htags{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:12px 0 0}
 .doc .lead{font-size:19px;line-height:1.5;color:var(--ink);font-weight:430;margin:16px 0 0;max-width:66ch}
+/* Cap the hero: on a full-width card a raw 16:9 grab ran ~1300px and shoved
+   "How it works" below the fold. */
 .hero{margin:26px 0 4px}
+.hero figure{max-width:860px}
 .hero img{width:100%;border-radius:14px;border:1px solid var(--rule);box-shadow:var(--shadow)}
 .hero figcaption{font-size:12.5px;margin-top:9px}
 .sec{margin-top:32px}
@@ -191,7 +200,7 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .seen{display:inline-flex;align-items:center;gap:7px;font-weight:560;color:var(--amber);
   background:var(--amber-wash);border:1px solid #efe2c7;border-radius:20px;padding:3px 11px;font-variant-numeric:tabular-nums}
 /* pager */
-.pager{display:flex;gap:12px;align-items:stretch;margin-top:22px;max-width:1000px}
+.pager{display:flex;gap:12px;align-items:stretch;margin-top:22px}
 .pg{flex:1;display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--rule);
   border-radius:13px;padding:13px 17px;cursor:pointer;transition:.13s;min-width:0}
 .pg:hover{border-color:#c7cde8;box-shadow:var(--shadow);text-decoration:none}
@@ -237,8 +246,7 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .back:hover{color:var(--primary-ink)}
 .vhead h1{font-size:clamp(21px,2.2vw,28px);font-weight:700;letter-spacing:-.02em;display:inline}
 .vhead .meta{display:inline-flex;gap:7px;margin-left:12px;vertical-align:middle}
-/* scraped session summary, joined from the original dataset */
-.vsum{margin:12px 0 0;font-size:15.5px;line-height:1.55;color:var(--mute);max-width:78ch}
+/* scraped session summary, joined from the original dataset (styled with .vside below) */
 .card2 .csum{font-size:11.5px;line-height:1.45;color:var(--mute);margin-top:5px;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* a citation that plays in our own player */
@@ -263,9 +271,17 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .sw img{width:74px;height:46px;object-fit:cover;border-radius:7px;flex-shrink:0;background:var(--soft)}
 .sw .t{font-size:13px;font-weight:560;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .sw .s{font-size:11px;color:var(--faint);margin-top:2px;font-variant-numeric:tabular-nums}
-.tpanel{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:18px;position:sticky;top:84px;
-  max-height:calc(100vh - 104px);display:flex;flex-direction:column;box-shadow:var(--shadow)}
-.tl{overflow-y:auto;margin-top:12px}
+/* Right column: session summary sits ABOVE the transcript; the column (not the panel)
+   is what sticks, so the two share one viewport-height budget and the transcript takes
+   whatever the summary leaves. min-height:0 lets the inner list actually scroll. */
+.vside{position:sticky;top:84px;max-height:calc(100vh - 104px);
+  display:flex;flex-direction:column;gap:14px;min-height:0}
+.sumbox{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px 18px;
+  box-shadow:var(--shadow);flex:0 0 auto;max-height:38%;overflow-y:auto}
+.vsum{margin:0;font-size:14px;line-height:1.55;color:var(--mute)}
+.tpanel{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:18px;
+  display:flex;flex-direction:column;box-shadow:var(--shadow);flex:1 1 auto;min-height:0}
+.tl{overflow-y:auto;margin-top:12px;min-height:0}
 .tr{display:flex;gap:11px;padding:7px 0;border-bottom:1px solid var(--rule2);font-size:13.5px;line-height:1.45}
 .tr:last-child{border:0}
 .tr .t{color:var(--primary);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;flex-shrink:0;
@@ -546,7 +562,6 @@ function clipHTML(id){
       ${m.country?`<span class="badge">${esc(m.country)}</span>`:''}
       ${m.user_type?`<span class="badge">${esc(m.user_type)}</span>`:''}
       ${m.level_bucket?`<span class="badge">level ${esc(m.level_bucket)}</span>`:''}</span></div>
-    ${m.summary?`<p class="vsum">${esc(m.summary)}</p>`:''}
     <div class="tagline"><span class="lb">shows</span>${seen.slice(0,16).map(e=>
       `<span class="tg" data-go="${esc(e.slug)}">${esc(e.name)}<span class="n">${e.corroboration}</span></span>`).join('')}
       ${seen.length>16?`<span class="tg" style="cursor:default">+${seen.length-16}</span>`:''}</div>
@@ -561,10 +576,14 @@ function clipHTML(id){
               <div><div class="t">${esc(cm[x].title||x)}</div>
               <div class="s">${(P.events||[]).filter(e=>e.clip===x).length} events</div></div></div>`;}).join('')}</div></div>`:''}
       </div>
-      <div class="tpanel"><div class="sh" style="border:0;padding:0;margin:0">Transcript · click a time to jump</div>
-        <div class="tl">${evs.length?evs.map(e=>`<div class="tr">
-          <span class="t" data-seek="${tsec(e.at)??0}">${esc(e.at)}</span><span>${esc(e.what_happens)}</span></div>`).join('')
-          :`<div class="empty">No events recorded.</div>`}</div>
+      <div class="vside">
+        ${m.summary?`<div class="sumbox"><div class="sh" style="border:0;padding:0;margin:0 0 8px">What happens in this session</div>
+          <p class="vsum">${esc(m.summary)}</p></div>`:''}
+        <div class="tpanel"><div class="sh" style="border:0;padding:0;margin:0">Transcript · click a time to jump</div>
+          <div class="tl">${evs.length?evs.map(e=>`<div class="tr">
+            <span class="t" data-seek="${tsec(e.at)??0}">${esc(e.at)}</span><span>${esc(e.what_happens)}</span></div>`).join('')
+            :`<div class="empty">No events recorded.</div>`}</div>
+        </div>
       </div>
     </div>`;
 }
