@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MapleStory Idle RPG — Field Guide</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f43d6'/%3E%3Cpath d='M16 6l3.2 6.1 6.8 1-4.9 4.8 1.2 6.8-6.3-3.3-6.3 3.3 1.2-6.8L6 13.1l6.8-1z' fill='%23f5b642'/%3E%3C/svg%3E">
 <style>
 :root{
   --paper:#ffffff; --page:#f4f5f8; --ink:#171a20; --mute:#5c6470; --faint:#8a92a0;
@@ -236,6 +237,13 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .back:hover{color:var(--primary-ink)}
 .vhead h1{font-size:clamp(21px,2.2vw,28px);font-weight:700;letter-spacing:-.02em;display:inline}
 .vhead .meta{display:inline-flex;gap:7px;margin-left:12px;vertical-align:middle}
+/* scraped session summary, joined from the original dataset */
+.vsum{margin:12px 0 0;font-size:15.5px;line-height:1.55;color:var(--mute);max-width:78ch}
+.card2 .csum{font-size:11.5px;line-height:1.45;color:var(--mute);margin-top:5px;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* a citation that plays in our own player */
+.tlink{cursor:pointer;color:var(--primary);font-weight:560}
+.tlink:hover{text-decoration:underline}
 /* SMALL tag line (user: make tags even smaller) */
 .tagline{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;margin:11px 0 0}
 .tagline .lb{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-right:3px}
@@ -305,8 +313,12 @@ const tsec=at=>{const p=String(at||'').split(':').map(Number);
   return p.length===2?p[0]*60+p[1]:p.length===3?p[0]*3600+p[1]*60+p[2]:null;};
 const vurl=(c,at)=>(!P.video_url||!c)?null:
   P.video_url.replace('{clip}',encodeURIComponent(c)).replace('{t}',tsec(at)??0);
-const vlink=(c,at,l)=>{const u=vurl(c,at);const t=esc(l==null?at:l);
-  return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:t;};
+/* Every citation plays HERE. We host all 284 recordings in-page, so a timestamp opens
+   our own player at that moment instead of bouncing the reader out to 6labs. */
+const vlink=(c,at,l)=>{const t=esc(l==null?at:l);
+  if(!c||!(P.clip_meta||{})[c])return t;
+  return `<a class="tlink" data-goclip="${esc(c)}" data-at="${tsec(at)??0}"
+    title="Play this moment">${t}</a>`;};
 
 const ALL=[];Object.entries(P.sections||{}).forEach(([s,a])=>a.forEach(e=>{e._sec=s;ALL.push(e);}));
 ALL.sort((a,b)=>b.corroboration-a.corroboration);
@@ -336,10 +348,25 @@ function qty(q){if(!q||!q.length)return'';
   const f=n=>n.toLocaleString('en-US');
   return `${f(Math.min(...ns))}–${f(Math.max(...ns))}`;}
 function fig(fr,alt){if(!fr||!fr.src)return'';
-  const u=vurl(fr.clip,fr.at);
+  const has=fr.clip&&(P.clip_meta||{})[fr.clip];
   return `<figure><img loading="lazy" src="${esc(fr.src)}" alt="${esc(alt)}">
     <figcaption><span>${vlink(fr.clip,fr.at,fr.at)}</span>
-    ${u?`<a href="${esc(u)}" target="_blank" rel="noopener">watch ▸</a>`:''}</figcaption></figure>`;}
+    ${has?`<a class="tlink" data-goclip="${esc(fr.clip)}" data-at="${tsec(fr.at)??0}">watch here ▸</a>`:''}</figcaption></figure>`;}
+
+/* Chapter screenshots: several entities often share the SAME best frame, which used to
+   render the identical screen two or three times. Take one shot per distinct recording
+   first (so the reader sees different sessions), then backfill with any other distinct
+   frame rather than leaving an empty slot. */
+function pickShots(slugs,n){
+  const cand=slugs.map(s=>BY[s]).filter(e=>e&&e.frame&&e.frame.src);
+  const out=[],seenFrame=new Set(),seenClip=new Set();
+  cand.forEach(e=>{const k=e.frame.clip+'@'+e.frame.at;
+    if(out.length<n&&!seenFrame.has(k)&&!seenClip.has(e.frame.clip)){
+      out.push(e);seenFrame.add(k);seenClip.add(e.frame.clip);}});
+  cand.forEach(e=>{const k=e.frame.clip+'@'+e.frame.at;
+    if(out.length<n&&!seenFrame.has(k)){out.push(e);seenFrame.add(k);}});
+  return out;
+}
 
 /* ============ SUMMARY ============ */
 function blk(b){switch(b.t){
@@ -360,7 +387,7 @@ function drawSummary(){
   const toc=R.chapters.map((c,i)=>`<a href="#c-${esc(c.id)}" data-ch="${esc(c.id)}">
     <span class="n">${String(i+1).padStart(2,'0')}</span>${esc(c.title)}</a>`).join('');
   const body=R.chapters.map(c=>{
-    const shots=(c.key_slugs||[]).map(s=>BY[s]).filter(e=>e&&e.frame&&e.frame.src).slice(0,3);
+    const shots=pickShots(c.key_slugs||[],3);
     return `<section class="ch" id="c-${esc(c.id)}">
       ${c.kicker?`<div class="kick">${esc(c.kicker)}</div>`:''}
       <h2>${esc(c.title)}</h2>
@@ -382,7 +409,10 @@ function drawSummary(){
 }
 
 /* ============ SYSTEMS ============ */
-let SYS_SEL=null, SYS_Q='', GRP_CLOSED={};
+/* Categories start COLLAPSED so the rail reads as a short table of contents.
+   A live search force-opens every group, otherwise matches would be invisible. */
+let SYS_SEL=null, SYS_Q='';
+let GRP_CLOSED=Object.fromEntries((P.section_order||[]).map(s=>[s,true]));
 /* flattened reading order: section by section, corroboration desc within each */
 function sysList(){
   let out=[];
@@ -399,7 +429,7 @@ function idxHTML(){
     let it=(P.sections[sec]||[]).slice().sort((a,b)=>b.corroboration-a.corroboration);
     if(SYS_Q)it=it.filter(e=>(e.name+' '+e.slug+' '+(e.definition||'')).toLowerCase().includes(SYS_Q));
     if(!it.length)return;
-    const cl=GRP_CLOSED[sec]?' closed':'';
+    const cl=(SYS_Q?false:GRP_CLOSED[sec])?' closed':'';
     h+=`<div class="grp${cl}">
       <button class="gh" data-grp="${esc(sec)}">
         <svg class="car" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
@@ -484,7 +514,9 @@ function drawSystems(){
     <div class="sysmain">${SYS_SEL?docHTML(SYS_SEL)+pagerHTML():`<div class="empty">No match.</div>`}</div>
   </div></div>`;
 }
-function goSys(slug){SYS_SEL=slug;tab('systems');drawSystems();
+function goSys(slug){SYS_SEL=slug;
+  if(BY[slug])GRP_CLOSED[BY[slug]._sec]=false;   /* reveal it in the rail */
+  tab('systems');drawSystems();
   const m=$('.sysmain');if(m)m.scrollIntoView({block:'start',behavior:'auto'});window.scrollTo(0,0);}
 
 /* ============ VIDEO ============ */
@@ -495,12 +527,13 @@ function clipCard(id,m){const p=(P.clip_posters||{})[id];const src=p&&p.src;
     <div class="thumb">${src?`<img loading="lazy" src="${esc(src)}" alt="">`:`<div class="none">no preview</div>`}
       <div class="play"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div></div>
     <div class="cb"><div class="cn">${esc(m.title||id)}</div>
-      <div class="ct">account ${esc(m.guid8||'—')} · ${n} events</div></div></article>`;}
+      ${m.summary?`<div class="csum">${esc(m.summary)}</div>`:''}
+      <div class="ct">account ${esc(m.guid8||'—')} · ${n} events${m.country?' · '+esc(m.country):''}</div>
+    </div></article>`;}
 function clipHTML(id){
   const m=(P.clip_meta||{})[id];if(!m)return'';
   const p=(P.clip_posters||{})[id];
   const mp4=(P.clip_video||{})[id]||null;
-  const ext=vurl(id,'00:00');
   const evs=(P.events||[]).filter(e=>e.clip===id).sort((a,b)=>(tsec(a.at)??0)-(tsec(b.at)??0));
   const seen=ALL.filter(e=>(e.sources||[]).includes(id)).sort((a,b)=>b.corroboration-a.corroboration);
   const cm=P.clip_meta||{};
@@ -510,7 +543,10 @@ function clipHTML(id){
     <div class="vhead"><h1>${esc(m.title||id)}</h1><span class="meta">
       <span class="badge">account ${esc(m.guid8||'—')}</span>
       <span class="badge">${evs.length} events</span>
-      ${ext?`<a class="badge" href="${esc(ext)}" target="_blank" rel="noopener">6labs ▸</a>`:''}</span></div>
+      ${m.country?`<span class="badge">${esc(m.country)}</span>`:''}
+      ${m.user_type?`<span class="badge">${esc(m.user_type)}</span>`:''}
+      ${m.level_bucket?`<span class="badge">level ${esc(m.level_bucket)}</span>`:''}</span></div>
+    ${m.summary?`<p class="vsum">${esc(m.summary)}</p>`:''}
     <div class="tagline"><span class="lb">shows</span>${seen.slice(0,16).map(e=>
       `<span class="tg" data-go="${esc(e.slug)}">${esc(e.name)}<span class="n">${e.corroboration}</span></span>`).join('')}
       ${seen.length>16?`<span class="tg" style="cursor:default">+${seen.length-16}</span>`:''}</div>
@@ -546,7 +582,10 @@ function drawVideo(){
     </div>${ids.length?`<div class="grid">${ids.map(id=>clipCard(id,cm[id])).join('')}</div>`
       :`<div class="empty">No recordings match “${esc(CQ)}”.</div>`}</div>`;
 }
-function goClip(id){CURC=id;tab('video');drawVideo();window.scrollTo(0,0);}
+function goClip(id,at){CURC=id;tab('video');drawVideo();window.scrollTo(0,0);
+  if(at){const v=document.getElementById('vp');if(!v)return;
+    const seek=()=>{try{v.currentTime=at;v.play&&v.play();}catch(e){}};
+    if(v.readyState>=1)seek();else v.addEventListener('loadedmetadata',seek,{once:true});}}
 
 /* ============ wiring ============ */
 function tab(v){$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -555,6 +594,8 @@ document.addEventListener('click',ev=>{
   const sk=ev.target.closest('[data-seek]');
   if(sk){const v=document.getElementById('vp');
     if(v){v.currentTime=+sk.dataset.seek;v.play&&v.play();v.scrollIntoView({block:'center'});}return;}
+  const gc=ev.target.closest('[data-goclip]');
+  if(gc){ev.preventDefault();goClip(gc.dataset.goclip,+(gc.dataset.at||0));return;}
   const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();goSys(g.dataset.go);return;}
   const pk=ev.target.closest('[data-pick]');if(pk){SYS_SEL=pk.dataset.pick;drawSystems();
     const m=$('.sysmain');if(m)window.scrollTo(0,0);return;}
