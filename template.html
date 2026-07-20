@@ -165,8 +165,19 @@ td code{background:var(--amber-wash);border-color:#f0e2c8;color:var(--amber)}
 .doc .htop{margin-bottom:6px}
 .doc .htags{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:12px 0 0}
 .doc .lead{font-size:19px;line-height:1.5;color:var(--ink);font-weight:430;margin:16px 0 0;max-width:66ch}
-/* Cap the hero: on a full-width card a raw 16:9 grab ran ~1300px and shoved
-   "How it works" below the fold. */
+/* Prose column capped at a readable measure; the screenshot takes the rest of the row.
+   Source frames are 640px wide, so this rail also stops the upscaling the old 860px
+   full-width hero was doing. */
+.docmain{display:grid;grid-template-columns:minmax(0,72ch) minmax(320px,1fr);
+  gap:40px;align-items:start;margin-top:22px}
+.doccol .sec:first-child{margin-top:0}
+.doccol .how{max-width:none}
+.docside{position:sticky;top:96px}
+@media(max-width:1180px){
+  .docmain{grid-template-columns:1fr;gap:24px}
+  .docside{position:static;max-width:860px}
+}
+/* fallback hero when an entity has no prose to pair with */
 .hero{margin:26px 0 4px}
 .hero figure{max-width:860px}
 .hero img{width:100%;border-radius:14px;border:1px solid var(--rule);box-shadow:var(--shadow)}
@@ -477,9 +488,21 @@ function docHTML(slug){
       ${e.stub?`<span class="badge">referenced only</span>`:''}
       ${f.confidence==='low'?`<span class="badge w">low confidence</span>`:''}</div>
     ${def?`<p class="lead">${esc(def)}</p>`:''}`;
-  if(e.frame&&e.frame.src)h+=`<div class="hero">${fig(e.frame,e.name)}</div>`;
-  if(f.how_it_works)h+=`<div class="sec"><div class="sh">How it works</div>
+  /* Prose LEFT, screenshot RIGHT. A 70ch measure inside a full-width card left ~700px of
+     dead white space; pairing the text with the frame that shows it fills the row and puts
+     the evidence beside the claim. Falls back to a stacked hero when there is no frame. */
+  const shot=e.frame&&e.frame.src;
+  let left='';
+  if(f.how_it_works)left+=`<div class="sec"><div class="sh">How it works</div>
     <div class="how"><p>${esc(f.how_it_works).replace(/\n+/g,'</p><p>')}</p></div></div>`;
+  if(f.contradictions&&f.contradictions.length)left+=`<div class="sec">`+
+    f.contradictions.map(c=>`<div class="note bad"><b>Conflicting evidence.</b>
+      ${esc(c.claim_a)} <b>vs</b> ${esc(c.claim_b)}${c.note?' — '+esc(c.note):''}</div>`).join('')+`</div>`;
+  if(f.single_sightings&&f.single_sightings.length)left+=`<div class="sec"><div class="note">
+    <b>Seen in one recording only</b><ul>${f.single_sightings.slice(0,6).map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div></div>`;
+  if(shot&&left)h+=`<div class="docmain"><div class="doccol">${left}</div>
+    <aside class="docside">${fig(e.frame,e.name)}</aside></div>`;
+  else h+=(shot?`<div class="hero">${fig(e.frame,e.name)}</div>`:'')+left;
   if(ins.length||outs.length)h+=`<div class="sec"><div class="sh">How it connects</div>
     <div class="conn">${connBox('inb',ins,isRes?'Earned from':'Takes in')}
       ${connBox('outb',outs,isRes?'Spent on':'Produces')}</div></div>`;
@@ -487,9 +510,6 @@ function docHTML(slug){
     <div class="scroll"><table><thead><tr><th>What</th><th>Value</th><th>Context</th><th>Recordings</th></tr></thead><tbody>`
     +f.numbers.map(n=>`<tr><td>${esc(n.what)}</td><td><code>${esc(n.value)}</code></td>
       <td>${esc(n.context||'')}</td><td class="tnum">${esc(n.clips||'')}</td></tr>`).join('')+`</tbody></table></div></div>`;
-  if(f.contradictions&&f.contradictions.length)h+=`<div class="sec">`+
-    f.contradictions.map(c=>`<div class="note bad"><b>Conflicting evidence.</b>
-      ${esc(c.claim_a)} <b>vs</b> ${esc(c.claim_b)}${c.note?' — '+esc(c.note):''}</div>`).join('')+`</div>`;
   const kids=(e.contains||[]).filter(k=>BY[k]);
   const rel=(e.related||[]).filter(r=>BY[r.slug]).slice(0,12);
   if(kids.length||rel.length||st.length)h+=`<div class="sec"><div class="sh">Related</div><div class="chips">`
@@ -497,8 +517,6 @@ function docHTML(slug){
     +rel.map(r=>`<span class="chip" data-go="${esc(r.slug)}">${esc(nm(r.slug))}<span class="cn2">${r.n}</span></span>`).join('')
     +st.map(x=>`<span class="chip" data-go="${esc(x.other)}">${esc(nm(x.other))}<span class="cn2">${x.g.corroboration}</span></span>`).join('')
     +`</div></div>`;
-  if(f.single_sightings&&f.single_sightings.length)h+=`<div class="sec"><div class="note">
-    <b>Seen in one recording only</b><ul>${f.single_sightings.slice(0,6).map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div></div>`;
   // quiet footer meta -- NOT the headline
   h+=`<div class="metafoot">
     <span class="seen">seen in ${e.corroboration} of ${N} recordings</span>
